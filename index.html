@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Generador de Tablas de Verdad</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    textarea { width: 100%; height: 80px; }
+    table { border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid black; padding: 6px 12px; text-align: center; }
+    th { background: #eee; }
+  </style>
+</head>
+<body>
+  <h2>🧮 Generador de Tabla de Verdad</h2>
+  <p>Escribe una proposición lógica usando <b>"Y"</b>, <b>"O"</b>, <b>"ENTONCES"</b> y <b>"NO"</b>.</p>
+  <p><i>Ejemplo:</i> El proveedor se retrasa "ENTONCES" el pedido tarda en llegar "Y" la producción se detiene</p>
+  
+  <textarea id="entrada"></textarea><br>
+  <button onclick="generarTabla()">Generar Tabla</button>
+  
+  <div id="resultado"></div>
+
+<script>
+function generarTabla() {
+  const texto = document.getElementById("entrada").value.trim();
+  if (!texto) {
+    alert("Por favor ingresa una proposición lógica.");
+    return;
+  }
+
+  // separar proposiciones (partes fuera de comillas)
+  const tokens = texto.split('"');
+  let variables = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (i % 2 === 0) { // fuera de comillas
+      let prop = tokens[i].trim();
+      if (prop && !variables.includes(prop)) {
+        variables.push(prop);
+      }
+    }
+  }
+
+  let filas = [];
+  let resultados = [];
+
+  // todas las combinaciones de V/F
+  for (let mask = 0; mask < (1 << variables.length); mask++) {
+    let asignacion = {};
+    variables.forEach((v, i) => {
+      asignacion[v] = (mask & (1 << i)) ? "F" : "V";
+    });
+
+    // construir expresión evaluable en JS
+    let expr = texto;
+    for (let v of variables) {
+      expr = expr.replace(new RegExp(v, "g"), asignacion[v] === "V" ? "true" : "false");
+    }
+    expr = expr.replace(/"Y"/g, "&&");
+    expr = expr.replace(/"O"/g, "||");
+    expr = expr.replace(/"NO"/g, "!");
+    while (expr.includes('"ENTONCES"')) {
+      expr = expr.replace(/(true|false)\s*"ENTONCES"\s*(true|false)/,
+                          (_, a, b) => `(!${a} || ${b})`);
+    }
+
+    let valor = eval(expr);
+    let res = valor ? "V" : "F";
+    resultados.push(res);
+
+    filas.push([...variables.map(v => asignacion[v]), res]);
+  }
+
+  // imprimir tabla
+  let html = "<table><tr>";
+  for (let v of variables) html += `<th>${v}</th>`;
+  html += "<th>Resultado</th></tr>";
+  for (let fila of filas) {
+    html += "<tr>" + fila.map(x => `<td>${x}</td>`).join("") + "</tr>";
+  }
+  html += "</table>";
+
+  // clasificacion
+  let clasificacion = "";
+  if (resultados.every(r => r === "V")) clasificacion = "Tautología (siempre verdadero)";
+  else if (resultados.every(r => r === "F")) clasificacion = "Contradicción (siempre falso)";
+  else clasificacion = "Contingente (a veces verdadero, a veces falso)";
+
+  html += `<p><b>✅ Clasificación:</b> ${clasificacion}</p>`;
+  document.getElementById("resultado").innerHTML = html;
+}
+</script>
+</body>
+</html>
